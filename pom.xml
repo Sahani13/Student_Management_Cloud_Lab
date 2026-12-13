@@ -27,6 +27,7 @@
 		<url/>
 	</scm>
 	<properties>
+		<sonar.coverage.exclusions>**/StudentManagementApplication.java</sonar.coverage.exclusions>
 		<java.version>21</java.version>
 		<sonar.organization>sahani13</sonar.organization>
 		<sonar.projectKey>Sahani13_Student_Management_Cloud_Lab</sonar.projectKey>
