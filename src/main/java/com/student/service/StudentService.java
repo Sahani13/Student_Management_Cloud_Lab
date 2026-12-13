@@ -1,8 +1,12 @@
 package com.student.service;
 
+import com.student.dto.StudentRequest;
 import com.student.entity.Student;
 import com.student.repository.StudentRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 
 @Service
@@ -14,7 +18,9 @@ public class StudentService {
         this.repository = repository;
     }
 
-    public Student create(Student student) {
+    public Student create(StudentRequest request) {
+        Student student = new Student();
+        apply(student, request);
         return repository.save(student);
     }
 
@@ -24,18 +30,22 @@ public class StudentService {
 
     public Student getById(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Student not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
     }
 
-    public Student update(Long id, Student updatedStudent) {
+    public Student update(Long id, StudentRequest request) {
         Student student = getById(id);
-        student.setName(updatedStudent.getName());
-        student.setEmail(updatedStudent.getEmail());
-        student.setCourse(updatedStudent.getCourse());
+        apply(student, request);
         return repository.save(student);
     }
 
     public void delete(Long id) {
         repository.delete(getById(id));
+    }
+
+    private void apply(Student student, StudentRequest request) {
+        student.setName(request.name());
+        student.setEmail(request.email());
+        student.setCourse(request.course());
     }
 }

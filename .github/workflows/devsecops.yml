@@ -1,0 +1,83 @@
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPOSITORY: student-management
+
+jobs:
+  build-test-sast:
+    name: 1-2. Build, Test & SonarCloud SAST
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and unit test
+        run: mvn -B clean verify
+
+      - name: SonarCloud scan and Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+
+  container:
+    name: 3-5. Docker Build, Trivy Scan & Push to ECR
+    needs: build-test-sast
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set image name (tagged with commit SHA)
+        run: |
+          echo "REGISTRY=${{ steps.ecr.outputs.registry }}" >> $GITHUB_ENV
+          echo "IMAGE=${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_SHA}" >> $GITHUB_ENV
+
+      - name: Build Docker image
+        run: docker build -t $IMAGE .
+
+      - name: Trivy report (HIGH and CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image --no-progress \
+            --severity HIGH,CRITICAL --exit-code 0 $IMAGE
+
+      - name: Trivy gate (fail on CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image --no-progress \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 $IMAGE
+
+      - name: Push image to Amazon ECR
+        run: |
+          docker push $IMAGE
+          docker tag $IMAGE $REGISTRY/$ECR_REPOSITORY:latest
+          docker push $REGISTRY/$ECR_REPOSITORY:latest

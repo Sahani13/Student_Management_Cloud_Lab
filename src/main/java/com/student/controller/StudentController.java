@@ -1,8 +1,10 @@
 package com.student.controller;
 
+import com.student.dto.StudentRequest;
 import com.student.entity.Student;
 import com.student.service.StudentService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -17,8 +19,9 @@ public class StudentController {
     }
 
     @PostMapping
-    public Student create(@Valid @RequestBody Student student) {
-        return service.create(student);
+    @ResponseStatus(HttpStatus.CREATED)
+    public Student create(@Valid @RequestBody StudentRequest request) {
+        return service.create(request);
     }
 
     @GetMapping
@@ -32,8 +35,8 @@ public class StudentController {
     }
 
     @PutMapping("/{id}")
-    public Student update(@PathVariable Long id, @Valid @RequestBody Student student) {
-        return service.update(id, student);
+    public Student update(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
